@@ -1612,6 +1612,22 @@ static int command_todo_remove(int argc, char *argv[]) {
 }
 
 static int command_todo_prune(int argc, char *argv[]) {
+    bool force = false;
+    bool renumber = false;
+    for(int i = 0; i < argc; ++i) {
+        if(strcmp(argv[i], "--force") == 0) {
+            force = true;
+        } else if(strcmp(argv[i], "--renumber") == 0) {
+            renumber = true;
+        } else if(strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            printf("Usage: %s todo prune [--force] [--renumber]\n", APP_NAME);
+            return R_OK;
+        } else {
+            log_error("Unknown prune argument: %s\n", argv[i]);
+            return R_ERROR;
+        }
+    }
+
     struct todo_list todos;
     todo_list_init(&todos);
 
@@ -1624,14 +1640,21 @@ static int command_todo_prune(int argc, char *argv[]) {
      * First count how many completed todos would be removed.
      */
     size_t prune_count = 0;
+    size_t renumber_count = 0;
+    unsigned long long next_id = 0;
 
     for(size_t i = 0; i < todos.count; ++i) {
         if(todos.items[i].status == DONE) {
             prune_count++;
+        } else {
+            if(renumber && todos.items[i].id != next_id) {
+                renumber_count++;
+            }
+            next_id++;
         }
     }
 
-    if(prune_count == 0) {
+    if(prune_count == 0 && !renumber) {
         log_info("No completed todos to prune.\n");
         todo_list_free(&todos);
         return R_OK;
@@ -1640,13 +1663,42 @@ static int command_todo_prune(int argc, char *argv[]) {
     /*
      * Do not modify anything unless explicitly confirmed.
      */
-    if(!has_switch(argc, argv, "--force", false)) {
+    if(!force) {
         log_warning("Prune would permanently remove %zu completed todo%s.\n", prune_count, prune_count == 1 ? "" : "s");
 
-        log_info("Run `%s todo prune --force` to continue.\n", APP_NAME);
+        if(renumber) {
+            log_warning(
+                "Prune would renumber %zu todo%s and set the next ID to %llu.\n",
+                renumber_count,
+                renumber_count == 1 ? "" : "s",
+                next_id
+            );
+        }
+        log_info("Run `%s todo prune --force%s` to continue.\n", APP_NAME, renumber ? " --renumber" : "");
 
         todo_list_free(&todos);
         return R_OK;
+    }
+
+    struct todo_metadata md;
+    if(read_todo_metadata(g_config.todo_filename, &md) != R_OK) {
+        todo_list_free(&todos);
+        return R_ERROR;
+    }
+    if(prune_count == 0 && renumber_count == 0 && md.last_id == next_id) {
+        log_info("No completed todos or ID changes to prune.\n");
+        todo_list_free(&todos);
+        return R_OK;
+    }
+
+    unsigned long long *old_ids = nullptr;
+    if(renumber && todos.count > 0) {
+        old_ids = calloc(todos.count, sizeof(*old_ids));
+        if(old_ids == nullptr) {
+            log_error("Failed allocating todo ID changes.\n");
+            todo_list_free(&todos);
+            return R_ERROR;
+        }
     }
 
     /*
@@ -1667,28 +1719,36 @@ static int command_todo_prune(int argc, char *argv[]) {
             todos.items[write_index] = todos.items[read_index];
         }
 
+        if(renumber) {
+            old_ids[write_index] = todos.items[write_index].id;
+            todos.items[write_index].id = (unsigned long long)write_index;
+        }
         write_index++;
     }
 
     todos.count = write_index;
 
-    /*
-     * Keep metadata, including last_id, unchanged.
-     */
-    struct todo_metadata md;
-
-    if(read_todo_metadata(g_config.todo_filename, &md) != R_OK) {
-        todo_list_free(&todos);
-        return R_ERROR;
+    if(renumber) {
+        md.last_id = next_id;
     }
 
     if(write_todo_list(g_config.todo_filename, &todos, &md) != R_OK) {
+        free(old_ids);
         todo_list_free(&todos);
         return R_ERROR;
     }
 
     log_success("Pruned %zu completed todo%s.\n", prune_count, prune_count == 1 ? "" : "s");
+    if(renumber) {
+        for(size_t i = 0; i < todos.count; ++i) {
+            if(old_ids[i] != todos.items[i].id) {
+                log_success("Renumbered todo %llu -> %llu.\n", old_ids[i], todos.items[i].id);
+            }
+        }
+        log_success("Next todo ID: %llu.\n", md.last_id);
+    }
 
+    free(old_ids);
     todo_list_free(&todos);
 
     return R_OK;
@@ -1729,7 +1789,13 @@ static const struct command_definition todo_commands[] = {
      0,
      true},
     {"remove", "<id>", "Remove a todo", command_todo_remove, nullptr, 0, true},
-    {"prune", "", "Remove completed todos", command_todo_prune, nullptr, 0, true}
+    {"prune",
+     "[--force] [--renumber]",
+     "Remove completed todos; optionally compact IDs",
+     command_todo_prune,
+     nullptr,
+     0,
+     true}
 };
 
 const struct command_definition *get_todo_commands(size_t *count) {

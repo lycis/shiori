@@ -321,6 +321,147 @@ Prune Requires Force And Preserves Id Counter
     Data File Should Contain        TODOS.md    Still open
     Data File Should Contain        TODOS.md    last_id: 2
 
+Prune Renumber Preserves Survivor Data And Storage Order
+    ${before}=    Catenate    SEPARATOR=\n
+    ...    ---
+    ...    version: 1
+    ...    last_id: 20
+    ...    ---
+    ...    ${EMPTY}
+    ...    * [ ] Open #work \#shiori/id/8 \#shiori/created/2026-01-01 \#shiori/due/2026-12-01 \#shiori/topic/team%20work \#shiori/priority/high
+    ...    * [x] Completed \#shiori/id/1 \#shiori/created/2026-01-02
+    ...    * [/] Started \#shiori/id/4 \#shiori/created/2026-01-03
+    ...    * [-] Cancelled \#shiori/id/0 \#shiori/created/2026-01-04
+    ...    * [>] Deferred \#shiori/id/10 \#shiori/created/2026-01-05
+    Create File    ${TEST_DATA}${/}TODOS.md    ${before}${\n}    encoding=UTF-8
+    ${preview}=    Run Shiori    todo    prune    --renumber
+    Shiori Should Succeed    ${preview}
+    Combined Output Should Contain    ${preview}    todo prune --force --renumber
+    Data File Should Equal    TODOS.md    ${before}${\n}
+
+    ${prune}=    Run Shiori    todo    prune    --force    --renumber
+    Shiori Should Succeed    ${prune}
+    Combined Output Should Contain    ${prune}    Renumbered todo 8 -> 0
+    Combined Output Should Contain    ${prune}    Renumbered todo 4 -> 1
+    Combined Output Should Contain    ${prune}    Renumbered todo 0 -> 2
+    Combined Output Should Contain    ${prune}    Renumbered todo 10 -> 3
+    Data File Should Not Contain    TODOS.md    Completed
+    ${expected}=    Catenate    SEPARATOR=\n
+    ...    ---
+    ...    version: 1
+    ...    last_id: 4
+    ...    ---
+    ...    ${EMPTY}
+    ...    * [ ] Open #work \#shiori/id/0 \#shiori/created/2026-01-01 \#shiori/due/2026-12-01 \#shiori/topic/team%20work \#shiori/priority/high
+    ...    * [/] Started \#shiori/id/1 \#shiori/created/2026-01-03
+    ...    * [-] Cancelled \#shiori/id/2 \#shiori/created/2026-01-04
+    ...    * [>] Deferred \#shiori/id/3 \#shiori/created/2026-01-05
+    Data File Should Equal    TODOS.md    ${expected}\n
+    No Rewrite Artifacts Should Remain
+    ${again}=    Run Shiori    todo    prune    --renumber    --force
+    Shiori Should Succeed    ${again}
+    Data File Should Equal    TODOS.md    ${expected}\n
+    ${add}=    Run Shiori    todo    add    Next task
+    Shiori Should Succeed    ${add}
+    Data File Should Contain    TODOS.md    Next task \#shiori/id/4
+
+Prune Renumber Compacts Holes Without Completed Todos
+    ${add}=    Run Shiori    todo    add    Removed
+    Shiori Should Succeed    ${add}
+    ${add}=    Run Shiori    todo    add    Survivor
+    Shiori Should Succeed    ${add}
+    ${remove}=    Run Shiori    todo    remove    0
+    Shiori Should Succeed    ${remove}
+    ${before}=    Get File    ${TEST_DATA}${/}TODOS.md    encoding=UTF-8
+    ${preview}=    Run Shiori    todo    prune    --renumber
+    Shiori Should Succeed    ${preview}
+    Data File Should Equal    TODOS.md    ${before}
+    ${prune}=    Run Shiori    todo    prune    --renumber    --force
+    Shiori Should Succeed    ${prune}
+    Data File Should Contain    TODOS.md    Survivor \#shiori/id/0
+    Data File Should Contain    TODOS.md    last_id: 1
+
+Prune Renumber Resets Counter After All Todos Are Completed
+    ${add}=    Run Shiori    todo    add    Completed
+    Shiori Should Succeed    ${add}
+    ${done}=    Run Shiori    todo    done    0
+    Shiori Should Succeed    ${done}
+    ${prune}=    Run Shiori    todo    prune    --force    --renumber
+    Shiori Should Succeed    ${prune}
+    Data File Should Not Contain    TODOS.md    Completed
+    Data File Should Contain    TODOS.md    last_id: 0
+    ${again}=    Run Shiori    todo    prune    --force    --renumber
+    Shiori Should Succeed    ${again}
+    ${add}=    Run Shiori    todo    add    Restarted
+    Shiori Should Succeed    ${add}
+    Data File Should Contain    TODOS.md    Restarted \#shiori/id/0
+
+Prune Renumber Repairs Counter Without Changing Compact Ids
+    ${before}=    Catenate    SEPARATOR=\n
+    ...    ---
+    ...    version: 1
+    ...    last_id: 9
+    ...    ---
+    ...    ${EMPTY}
+    ...    * [ ] Compact \#shiori/id/0 \#shiori/created/2026-01-01
+    Create File    ${TEST_DATA}${/}TODOS.md    ${before}${\n}    encoding=UTF-8
+    ${preview}=    Run Shiori    todo    prune    --renumber
+    Shiori Should Succeed    ${preview}
+    Data File Should Equal    TODOS.md    ${before}${\n}
+    ${prune}=    Run Shiori    todo    prune    --force    --renumber
+    Shiori Should Succeed    ${prune}
+    Data File Should Contain    TODOS.md    last_id: 1
+    Data File Should Contain    TODOS.md    Compact \#shiori/id/0
+    ${output}=    Catenate    SEPARATOR=\n    ${prune.stdout}    ${prune.stderr}
+    Should Not Contain    ${output}    Renumbered todo
+
+Prune Renumber Does Not Report Changes When Saving Fails
+    ${add}=    Run Shiori    todo    add    Completed
+    Shiori Should Succeed    ${add}
+    ${done}=    Run Shiori    todo    done    0
+    Shiori Should Succeed    ${done}
+    ${add}=    Run Shiori    todo    add    Survivor
+    Shiori Should Succeed    ${add}
+    ${before}=    Get File    ${TEST_DATA}${/}TODOS.md    encoding=UTF-8
+    Create Directory    ${TEST_DATA}${/}TODOS.md.tmp
+    ${prune}=    Run Shiori    todo    prune    --force    --renumber
+    Shiori Should Fail    ${prune}
+    Data File Should Equal    TODOS.md    ${before}
+    ${output}=    Catenate    SEPARATOR=\n    ${prune.stdout}    ${prune.stderr}
+    Should Not Contain    ${output}    Renumbered todo
+    Should Not Contain    ${output}    Next todo ID:
+
+Prune Preview Does Not Initialize Missing Metadata
+    ${raw}=    Catenate    SEPARATOR=\n
+    ...    * [x] Completed \#shiori/id/2 \#shiori/created/2026-01-01
+    ...    * [ ] Survivor \#shiori/id/5 \#shiori/created/2026-01-02
+    Create File    ${TEST_DATA}${/}TODOS.md    ${raw}${\n}    encoding=UTF-8
+    ${preview}=    Run Shiori    todo    prune    --renumber
+    Shiori Should Succeed    ${preview}
+    Data File Should Equal    TODOS.md    ${raw}${\n}
+    ${plain}=    Run Shiori    todo    prune
+    Shiori Should Succeed    ${plain}
+    Data File Should Equal    TODOS.md    ${raw}${\n}
+    No Rewrite Artifacts Should Remain
+
+Prune Preview Does Not Initialize Empty File
+    Create File    ${TEST_DATA}${/}TODOS.md    ${EMPTY}    encoding=UTF-8
+    ${preview}=    Run Shiori    todo    prune    --renumber
+    Shiori Should Succeed    ${preview}
+    Data File Should Equal    TODOS.md    ${EMPTY}
+    ${plain}=    Run Shiori    todo    prune
+    Shiori Should Succeed    ${plain}
+    Data File Should Equal    TODOS.md    ${EMPTY}
+    No Rewrite Artifacts Should Remain
+
+Prune Rejects Unknown Arguments Without Changing Todos
+    ${add}=    Run Shiori    todo    add    Keep
+    Shiori Should Succeed    ${add}
+    ${before}=    Get File    ${TEST_DATA}${/}TODOS.md    encoding=UTF-8
+    ${invalid}=    Run Shiori    todo    prune    --force    --renumber    --unknown
+    Shiori Should Fail    ${invalid}
+    Data File Should Equal    TODOS.md    ${before}
+
 Todo Mutations Honor Configured Base Directory
     Set Test Variable    ${TEST_DATA}    ${TEST_ROOT}${/}data
     Write Shiori Config

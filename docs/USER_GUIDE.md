@@ -694,6 +694,20 @@ shiori todo prune
 shiori todo prune --force
 ```
 
+By default, pruning preserves the IDs of remaining todos and the next ID counter.
+Add `--renumber` to assign consecutive IDs starting at `0` in file order after
+removing completed todos. The next added todo receives the next consecutive ID.
+This also compacts IDs after individual removals, even when no completed todos
+remain. Existing references to changed IDs will need updating.
+
+```console
+shiori todo prune --renumber
+shiori todo prune --force --renumber
+```
+
+Without `--force`, this previews the number of removals and ID changes without
+saving them. After saving, Shiori reports each changed ID.
+
 Run `shiori todo --help` or `shiori todo list --help` for the built-in command reference.
 
 ## Daily dashboard
