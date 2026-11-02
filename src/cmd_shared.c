@@ -352,6 +352,9 @@ static int create_todo_from_markdown(const char *markdown, struct todo *item) {
         }
     }
 
+    item->started = 0;
+    item->completed = 0;
+    bool lifecycle_seen[2] = {false, false};
     item->priority = TODO_PRIORITY_NONE;
     bool priority_seen = false;
     const char *token = id_tag;
@@ -376,7 +379,31 @@ static int create_todo_from_markdown(const char *markdown, struct todo *item) {
             }
             priority_seen = true;
         }
+        const char *lifecycle_prefixes[] = {"#shiori/started/", "#shiori/completed/"};
+        time_t *lifecycle_dates[] = {&item->started, &item->completed};
+        for(size_t i = 0; i < 2; ++i) {
+            size_t prefix_length = strlen(lifecycle_prefixes[i]);
+            if(strncmp(token, lifecycle_prefixes[i], prefix_length) == 0) {
+                char date[11];
+                if(lifecycle_seen[i] || length != prefix_length + 10) {
+                    log_error("Invalid or duplicate TODO lifecycle date.\n");
+                    return R_ERROR;
+                }
+                memcpy(date, token + prefix_length, 10);
+                date[10] = '\0';
+                if(parse_date_arg(date, lifecycle_dates[i]) != R_OK) {
+                    log_error("Invalid TODO lifecycle date '%s'.\n", date);
+                    return R_ERROR;
+                }
+                lifecycle_seen[i] = true;
+            }
+        }
         token += length;
+    }
+    if(item->completed != 0 &&
+       (item->status != DONE || (item->started != 0 && compare_dates(item->completed, item->started) < 0))) {
+        log_error("Invalid TODO lifecycle dates: completion requires DONE and cannot precede start.\n");
+        return R_ERROR;
     }
     return R_OK;
 }

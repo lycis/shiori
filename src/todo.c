@@ -2,6 +2,24 @@
 
 #include <string.h>
 
+int transition_todo(struct todo *item, todo_status status, time_t date) {
+    if(item == nullptr || status < OPEN || status > DEFERRED || item->status < OPEN || item->status > DEFERRED ||
+       item->status == status || date == 0 || date == (time_t)-1) {
+        return R_ERROR;
+    }
+    struct tm local_date;
+    if(localtime_s(&local_date, &date) != 0 ||
+       (status == DONE && item->started != 0 && compare_dates(date, item->started) < 0)) {
+        return R_ERROR;
+    }
+    if(status == IN_PROGRESS && item->started == 0) {
+        item->started = date;
+    }
+    item->completed = status == DONE ? date : 0;
+    item->status = status;
+    return R_OK;
+}
+
 const char *todo_priority_string(enum todo_priority priority) {
     switch(priority) {
     case TODO_PRIORITY_HIGH:

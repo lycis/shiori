@@ -374,6 +374,8 @@ int create_todo_from_args(int argc, char *argv[], struct todo *item) {
     item->text[0] = '\0';
     item->topic[0] = '\0';
     item->due = 0;
+    item->started = 0;
+    item->completed = 0;
     item->priority = TODO_PRIORITY_NONE;
     bool priority_seen = false;
 
@@ -493,6 +495,18 @@ static int write_todo_markdown(FILE *file, const struct todo *item) {
         if(fprintf(file, " #%s/due/%s", APP_NAME, due_date) < 0) {
             log_error("Failed writing due date for todo %llu.\n", item->id);
             return R_ERROR;
+        }
+    }
+
+    const time_t lifecycle_dates[] = {item->started, item->completed};
+    const char *lifecycle_names[] = {"started", "completed"};
+    for(size_t i = 0; i < 2; ++i) {
+        if(lifecycle_dates[i] != 0) {
+            char date[11];
+            if(format_date(lifecycle_dates[i], date, sizeof(date)) != R_OK ||
+               fprintf(file, " #%s/%s/%s", APP_NAME, lifecycle_names[i], date) < 0) {
+                return R_ERROR;
+            }
         }
     }
 
@@ -908,6 +922,18 @@ static int command_todo_list(int argc, char *argv[]) {
             }
 
             printf("%s %-4llu %-40s ➕ %s%s", todo_status_icon(item->status), item->id, item->text, date, due_buffer);
+            const time_t lifecycle_dates[] = {item->started, item->completed};
+            const char *lifecycle_names[] = {"Started", "Completed"};
+            for(size_t j = 0; j < 2; ++j) {
+                if(lifecycle_dates[j] != 0) {
+                    char lifecycle_date[11];
+                    if(format_todo_date(lifecycle_dates[j], lifecycle_date, sizeof(lifecycle_date)) != R_OK) {
+                        todo_list_free(&todos);
+                        return R_ERROR;
+                    }
+                    printf(" %s: %s", lifecycle_names[j], lifecycle_date);
+                }
+            }
             print_todo_priority_suffix(item);
             print_todo_topic_suffix(item);
             printf("\n");
@@ -1042,6 +1068,14 @@ static int command_todo_show(int argc, char *argv[]) {
         due = due_date;
     }
 
+    char started_date[11] = "none";
+    char completed_date[11] = "none";
+    if((item->started != 0 && format_todo_date(item->started, started_date, sizeof(started_date)) != R_OK) ||
+       (item->completed != 0 && format_todo_date(item->completed, completed_date, sizeof(completed_date)) != R_OK)) {
+        todo_list_free(&todos);
+        return R_ERROR;
+    }
+
     enum color_style status_color = todo_status_color(item->status);
 
     printf(
@@ -1097,6 +1131,7 @@ static int command_todo_show(int argc, char *argv[]) {
         item->topic[0] != '\0' ? item->topic : "none",
         color_style_sequence(COLOR_STYLE_RESET)
     );
+    printf("  Started: %s\n  Completed: %s\n", started_date, completed_date);
     printf("  Priority: %s\n", todo_priority_string(item->priority));
     printf("  %s🏷️ Tags:%s ", color_style_sequence(COLOR_STYLE_METADATA), color_style_sequence(COLOR_STYLE_RESET));
     print_todo_tags(item->text);
@@ -1247,7 +1282,12 @@ static int set_todo_status(unsigned long long id, todo_status status) {
         return R_ERROR;
     }
 
-    item->status = status;
+    time_t today;
+    if(parse_date_arg("today", &today) != R_OK || transition_todo(item, status, today) != R_OK) {
+        log_error("Cannot update lifecycle dates for todo %llu. Completion cannot precede its start.\n", id);
+        todo_list_free(&todos);
+        return R_ERROR;
+    }
     log_debug("Moving todo %llu to %s.\n", id, todo_status_string(status));
 
     // write todo list back to file
@@ -1271,8 +1311,8 @@ static int set_todo_status(unsigned long long id, todo_status status) {
 static int command_todo_start(int argc, char *argv[]) {
     log_debug("Moving item into progress\n");
 
-    if(argc < 1) {
-        log_error("You must specify a task id to start.\n");
+    if(argc != 1) {
+        log_error("You must specify exactly one task id to start.\n");
         return R_ERROR;
     }
 
@@ -1287,8 +1327,8 @@ static int command_todo_start(int argc, char *argv[]) {
 static int command_todo_done(int argc, char *argv[]) {
     log_debug("Moving item into done\n");
 
-    if(argc < 1) {
-        log_error("You must specify a task id to mark done.\n");
+    if(argc != 1) {
+        log_error("You must specify exactly one task id to mark done.\n");
         return R_ERROR;
     }
 
@@ -1303,8 +1343,8 @@ static int command_todo_done(int argc, char *argv[]) {
 static int command_todo_reopen(int argc, char *argv[]) {
     log_debug("Moving item into open\n");
 
-    if(argc < 1) {
-        log_error("You must specify a task id to reopen.\n");
+    if(argc != 1) {
+        log_error("You must specify exactly one task id to reopen.\n");
         return R_ERROR;
     }
 

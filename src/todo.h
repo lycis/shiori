@@ -31,6 +31,8 @@ struct todo {
     char topic[DEFAULT_BUFFER_SIZE];
     time_t created;
     time_t due;
+    time_t started;
+    time_t completed;
     unsigned long long id;
     todo_status status;
 };
@@ -39,6 +41,8 @@ struct todo_metadata {
     int version;
     unsigned long long last_id;
 };
+
+[[nodiscard]] int transition_todo(struct todo *item, todo_status status, time_t date);
 
 const char *todo_status_icon(todo_status status);
 [[nodiscard]] int format_todo_date(time_t timestamp, char *buffer, size_t size);

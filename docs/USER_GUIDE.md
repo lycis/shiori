@@ -912,3 +912,36 @@ Shiori maintains `NOTES.md` and `TODOS.md` inside that directory. Both are ordin
 ---
 
 Return to the [Shiori README](../README.md).
+
+### Todo lifecycle dates
+
+Starting a todo records its first known start date. Completing it records its
+current completion date. These are local calendar dates in `YYYY-MM-DD` format,
+independent of the creation and due dates.
+
+| Command | Start date | Completion date |
+|---|---|---|
+| `todo add` | Unset | Unset |
+| `todo start <id>` | Today if unset, otherwise preserved | Cleared |
+| `todo done <id>` | Preserved, including unset | Today |
+| `todo reopen <id>` | Preserved | Cleared |
+| `todo cancel <id>` | Preserved | Cleared |
+| `todo defer <id>` | Preserved | Cleared |
+| `todo rewrite` | Preserved | Preserved |
+
+Repeating the current status returns an error without changing the file or dates.
+Completing directly without starting does not invent a start date. Completing
+again after reopening records a new completion date. The fields summarize the
+first start and current completion; they do not retain transition history.
+Status commands accept exactly one ID. Explicit lifecycle dates are not supported.
+
+`todo show` displays `Started:` and `Completed:`, using `none` for unknown dates.
+`todo list` includes labeled lifecycle dates when present. Existing creation and
+due date output and filtering retain their meaning.
+
+The optional version 1 Markdown tags are `#shiori/started/YYYY-MM-DD` and
+`#shiori/completed/YYYY-MM-DD`. Existing todos without these tags remain readable,
+including in-progress and completed todos. Unknown dates are never backfilled.
+Malformed or duplicate lifecycle dates, completion before a known start, and
+completion dates on statuses other than DONE are rejected when reading storage.
+Older Shiori binaries may discard these new tags when rewriting a todo file.
