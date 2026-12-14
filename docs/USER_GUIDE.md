@@ -945,3 +945,20 @@ including in-progress and completed todos. Unknown dates are never backfilled.
 Malformed or duplicate lifecycle dates, completion before a known start, and
 completion dates on statuses other than DONE are rejected when reading storage.
 Older Shiori binaries may discard these new tags when rewriting a todo file.
+
+### Inline Markdown in notes and todos
+
+Note and todo text is rendered with basic inline Markdown in lists, detail views,
+the daily dashboard, topic and tag results, and todo confirmations. Use `*italic*`
+or `_italic_`, `**bold**` or `__bold__`, and backticks for inline code. Bold and
+italic can be nested. Backslash escapes keep punctuation literal, and unmatched
+formatting markers remain visible.
+
+Markdown links such as `[label](https://example.com)` display a colored label and
+its destination. Bare HTTP and HTTPS URLs are colored too. Links do not launch a
+browser. Tags such as `#work` and `#work/project` are highlighted within the text.
+Headings and the command interface retain their existing formatting.
+
+Rendering only changes terminal presentation. Stored Markdown remains unchanged.
+With `--no-color`, `color: false`, `NO_COLOR`, or redirected output, text keeps its
+original Markdown markers and contains no generated terminal styles.

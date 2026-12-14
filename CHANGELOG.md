@@ -6,6 +6,8 @@ Notable changes to Shiori are documented in this file.
 
 ### Added
 
+- Inline Markdown styling for note and todo output, including emphasis, code,
+  colored links, and highlighted tags. Plain output preserves the original text.
 - Optional high, medium, and low todo priorities, with creation and rewrite
   options, filtering, consistent display, capture syntax, and completion.
 

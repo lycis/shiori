@@ -8,6 +8,7 @@
 #include "common.h"
 #include "config.h"
 #include "logging.h"
+#include "markdown.h"
 #include "note.h"
 
 int command_note(int argc, char *argv[]) {
@@ -142,11 +143,17 @@ int command_note_show(int argc, char *argv[]) {
     extract_note_tags(note, &tags);
     printf("%s%-15s: ", color_style_sequence(COLOR_STYLE_METADATA), "Tags:");
     for(size_t i = 0; i < tags.count; ++i) {
-        printf("#%s ", tags.items[i]);
+        printf(
+            "%s#%s%s ",
+            color_style_sequence(COLOR_STYLE_TOPIC),
+            tags.items[i],
+            color_style_sequence(COLOR_STYLE_METADATA)
+        );
     }
     printf("%s\n\n", color_style_sequence(COLOR_STYLE_RESET));
 
-    printf("%s\n", note->text);
+    markdown_print(stdout, note->text, COLOR_STYLE_RESET);
+    printf("\n");
 
     print_divider(60);
 

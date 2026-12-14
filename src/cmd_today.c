@@ -8,6 +8,7 @@
 #include "common.h"
 #include "config.h"
 #include "logging.h"
+#include "markdown.h"
 #include "note.h"
 #include "todo.h"
 #include "todo_list.h"
@@ -172,13 +173,13 @@ int command_today(int argc, char *argv[]) {
         }
 
         printf(
-            "%s   %s %s%s%s\n",
+            "%s   %s %s",
             color_style_sequence(COLOR_STYLE_NOTE_ID),
             note_list.items[i].id,
-            color_style_sequence(COLOR_STYLE_RESET),
-            note_list.items[i].text,
-            topic
+            color_style_sequence(COLOR_STYLE_RESET)
         );
+        markdown_print(stdout, note_list.items[i].text, COLOR_STYLE_RESET);
+        printf("%s\n", topic);
     }
 
     note_list_free(&note_list);
@@ -279,13 +280,13 @@ int command_today(int argc, char *argv[]) {
         for(size_t i = 0; i < overdue_todos.count; ++i) {
             struct todo *item = &overdue_todos.items[i];
             printf(
-                "    %s%s %4llu%s  %s",
+                "    %s%s %4llu%s  ",
                 color_style_sequence(COLOR_STYLE_ERROR),
                 todo_status_simple_icon(item->status),
                 item->id,
-                color_style_sequence(COLOR_STYLE_RESET),
-                item->text
+                color_style_sequence(COLOR_STYLE_RESET)
             );
+            markdown_print(stdout, item->text, COLOR_STYLE_RESET);
             if(print_todo_due_suffix(item) != R_OK) {
                 free_dashboard_todo_lists(
                     &todo_list,
@@ -316,13 +317,13 @@ int command_today(int argc, char *argv[]) {
         for(size_t i = 0; i < today_todos.count; ++i) {
             struct todo *item = &today_todos.items[i];
             printf(
-                "    %s%s %4llu%s  %s",
+                "    %s%s %4llu%s  ",
                 color_style_sequence(COLOR_STYLE_TODOS),
                 todo_status_simple_icon(item->status),
                 item->id,
-                color_style_sequence(COLOR_STYLE_RESET),
-                item->text
+                color_style_sequence(COLOR_STYLE_RESET)
             );
+            markdown_print(stdout, item->text, COLOR_STYLE_RESET);
             if(print_todo_due_suffix(item) != R_OK) {
                 free_dashboard_todo_lists(
                     &todo_list,
@@ -359,12 +360,12 @@ int command_today(int argc, char *argv[]) {
     for(size_t i = 0; i < deferred_todos.count; ++i) {
         struct todo *item = &deferred_todos.items[i];
         printf(
-            "    %s» %4llu%s  %s",
+            "    %s» %4llu%s  ",
             color_style_sequence(COLOR_STYLE_INFO),
             item->id,
-            color_style_sequence(COLOR_STYLE_RESET),
-            item->text
+            color_style_sequence(COLOR_STYLE_RESET)
         );
+        markdown_print(stdout, item->text, COLOR_STYLE_RESET);
         if(print_todo_due_suffix(item) != R_OK) {
             free_dashboard_todo_lists(
                 &todo_list,
@@ -395,12 +396,12 @@ int command_today(int argc, char *argv[]) {
         struct todo *item = &in_progress_todos.items[i];
 
         printf(
-            "    %s› %4llu%s  %s",
+            "    %s› %4llu%s  ",
             color_style_sequence(COLOR_STYLE_BOLD),
             item->id,
-            color_style_sequence(COLOR_STYLE_RESET),
-            item->text
+            color_style_sequence(COLOR_STYLE_RESET)
         );
+        markdown_print(stdout, item->text, COLOR_STYLE_RESET);
         if(print_todo_due_suffix(item) != R_OK) {
             free_dashboard_todo_lists(
                 &todo_list,
@@ -431,12 +432,12 @@ int command_today(int argc, char *argv[]) {
         struct todo *item = &open_todos.items[i];
 
         printf(
-            "    %s· %4llu%s  %s",
+            "    %s· %4llu%s  ",
             color_style_sequence(COLOR_STYLE_OPEN),
             item->id,
-            color_style_sequence(COLOR_STYLE_RESET),
-            item->text
+            color_style_sequence(COLOR_STYLE_RESET)
         );
+        markdown_print(stdout, item->text, COLOR_STYLE_RESET);
         if(print_todo_due_suffix(item) != R_OK) {
             free_dashboard_todo_lists(
                 &todo_list,

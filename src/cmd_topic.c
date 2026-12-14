@@ -9,6 +9,7 @@
 #include "common.h"
 #include "config.h"
 #include "logging.h"
+#include "markdown.h"
 #include "note.h"
 #include "todo.h"
 #include "todo_list.h"
@@ -240,12 +241,13 @@ int command_topic(int argc, char *argv[]) {
         }
 
         printf(
-            "%s   %s %s %s\n",
+            "%s   %s %s ",
             color_style_sequence(COLOR_STYLE_NOTE_ID),
             list.items[i].id,
-            color_style_sequence(COLOR_STYLE_RESET),
-            list.items[i].text
+            color_style_sequence(COLOR_STYLE_RESET)
         );
+        markdown_print(stdout, list.items[i].text, COLOR_STYLE_RESET);
+        printf("\n");
     }
 
     note_list_free(&list);
@@ -267,12 +269,8 @@ int command_topic(int argc, char *argv[]) {
             continue;
         }
 
-        printf(
-            "    %s %4llu  %s",
-            todo_status_simple_icon(todos.items[i].status),
-            todos.items[i].id,
-            todos.items[i].text
-        );
+        printf("    %s %4llu  ", todo_status_simple_icon(todos.items[i].status), todos.items[i].id);
+        markdown_print(stdout, todos.items[i].text, COLOR_STYLE_RESET);
 
         print_todo_priority_suffix(&todos.items[i]);
 

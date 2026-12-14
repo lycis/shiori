@@ -13,6 +13,7 @@
 #include "common.h"
 #include "config.h"
 #include "logging.h"
+#include "markdown.h"
 #include "note.h"
 #include "platform.h"
 #include "todo.h"
@@ -921,7 +922,12 @@ static int command_todo_list(int argc, char *argv[]) {
                 sprintf(due_buffer, "");
             }
 
-            printf("%s %-4llu %-40s ➕ %s%s", todo_status_icon(item->status), item->id, item->text, date, due_buffer);
+            printf("%s %-4llu ", todo_status_icon(item->status), item->id);
+            size_t text_width = markdown_print(stdout, item->text, COLOR_STYLE_RESET);
+            for(size_t padding = text_width; padding < 40; ++padding) {
+                putchar(' ');
+            }
+            printf(" ➕ %s%s", date, due_buffer);
             const time_t lifecycle_dates[] = {item->started, item->completed};
             const char *lifecycle_names[] = {"Started", "Completed"};
             for(size_t j = 0; j < 2; ++j) {
@@ -1103,12 +1109,9 @@ static int command_todo_show(int argc, char *argv[]) {
         todo_status_string(item->status),
         color_style_sequence(COLOR_STYLE_RESET)
     );
-    printf(
-        "  %s📝 Text:%s %s\n",
-        color_style_sequence(COLOR_STYLE_METADATA),
-        color_style_sequence(COLOR_STYLE_RESET),
-        item->text
-    );
+    printf("  %s📝 Text:%s ", color_style_sequence(COLOR_STYLE_METADATA), color_style_sequence(COLOR_STYLE_RESET));
+    markdown_print(stdout, item->text, COLOR_STYLE_RESET);
+    printf("\n");
     printf(
         "  %s➕ Created:%s %s\n",
         color_style_sequence(COLOR_STYLE_METADATA),
@@ -1303,7 +1306,9 @@ static int set_todo_status(unsigned long long id, todo_status status) {
         return R_ERROR;
     }
 
-    log_success("Moved %llu (%s) to %s.\n", id, item->text, todo_status_string(item->status));
+    log_success("Moved %llu (", id);
+    markdown_print(stdout, item->text, COLOR_STYLE_SUCCESS);
+    printf(") to %s.%s\n", todo_status_string(item->status), color_style_sequence(COLOR_STYLE_RESET));
     todo_list_free(&todos);
     return R_OK;
 }
@@ -1566,7 +1571,11 @@ static int command_todo_rewrite(int argc, char *argv[]) {
     } else if(text_argc > 0 && due_changed) {
         log_success("Updated todo %llu text and due date.\n", id);
     } else if(text_argc > 0) {
-        log_success("Rewrote todo %llu: \"%s\" -> \"%s\"\n", id, old_text, item->text);
+        log_success("Rewrote todo %llu: \"", id);
+        markdown_print(stdout, old_text, COLOR_STYLE_SUCCESS);
+        printf("\" -> \"");
+        markdown_print(stdout, item->text, COLOR_STYLE_SUCCESS);
+        printf("\"%s\n", color_style_sequence(COLOR_STYLE_RESET));
     } else if(new_due == 0) {
         log_success("Removed due date from todo %llu.\n", id);
     } else {
@@ -1644,7 +1653,9 @@ static int command_todo_remove(int argc, char *argv[]) {
         return R_ERROR;
     }
 
-    log_success("Removed todo %llu: \"%s\"\n", id, removed_text);
+    log_success("Removed todo %llu: \"", id);
+    markdown_print(stdout, removed_text, COLOR_STYLE_SUCCESS);
+    printf("\"%s\n", color_style_sequence(COLOR_STYLE_RESET));
 
     todo_list_free(&todos);
 

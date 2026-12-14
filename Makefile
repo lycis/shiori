@@ -73,6 +73,7 @@ COLOR_UNIT_TEST := $(UNIT_TEST_DIR)/color_test$(EXE)
 INPUT_LAYOUT_UNIT_TEST := $(UNIT_TEST_DIR)/input_layout_test$(EXE)
 CONFIG_PARSER_UNIT_TEST := $(UNIT_TEST_DIR)/config_parser_test$(EXE)
 PRIORITY_UNIT_TEST := $(UNIT_TEST_DIR)/priority_test$(EXE)
+MARKDOWN_UNIT_TEST := $(UNIT_TEST_DIR)/markdown_test$(EXE)
 TOPIC_CODEC_UNIT_TEST := $(UNIT_TEST_DIR)/topic_codec_test$(EXE)
 
 .PHONY: all debug release sanitize clean run test test-unit test-integration test-sanitize format format-check tidy toolchain-check check check-sanitize
@@ -128,12 +129,13 @@ PYTHON ?= python
 
 test: test-unit test-integration
 
-test-unit: $(UNIT_TEST_DIR)/todo_lifecycle_test$(EXE) $(PRIORITY_UNIT_TEST) $(CLI_UNIT_TEST) $(TERMINAL_LIFECYCLE_UNIT_TEST) $(COLOR_UNIT_TEST) $(INPUT_LAYOUT_UNIT_TEST) $(CONFIG_PARSER_UNIT_TEST) $(TOPIC_CODEC_UNIT_TEST)
+test-unit: $(MARKDOWN_UNIT_TEST) $(UNIT_TEST_DIR)/todo_lifecycle_test$(EXE) $(PRIORITY_UNIT_TEST) $(CLI_UNIT_TEST) $(TERMINAL_LIFECYCLE_UNIT_TEST) $(COLOR_UNIT_TEST) $(INPUT_LAYOUT_UNIT_TEST) $(CONFIG_PARSER_UNIT_TEST) $(TOPIC_CODEC_UNIT_TEST)
 	$(call RUN_BINARY,$(UNIT_TEST_DIR)/todo_lifecycle_test$(EXE))
 	$(call RUN_BINARY,$(PRIORITY_UNIT_TEST))
 	$(call RUN_BINARY,$(CLI_UNIT_TEST))
 	$(call RUN_BINARY,$(TERMINAL_LIFECYCLE_UNIT_TEST))
 	$(call RUN_BINARY,$(COLOR_UNIT_TEST))
+	$(call RUN_BINARY,$(MARKDOWN_UNIT_TEST))
 	$(call RUN_BINARY,$(INPUT_LAYOUT_UNIT_TEST))
 	$(call RUN_BINARY,$(CONFIG_PARSER_UNIT_TEST))
 	$(call RUN_BINARY,$(TOPIC_CODEC_UNIT_TEST))
@@ -192,5 +194,9 @@ $(PRIORITY_UNIT_TEST): tests/unit/priority_test.c $(UNIT_APP_OBJECTS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEBUGFLAGS) $^ $(LDFLAGS) -o $@
 
 $(UNIT_TEST_DIR)/todo_lifecycle_test$(EXE): tests/unit/todo_lifecycle_test.c $(UNIT_APP_OBJECTS)
+	@$(call MKDIR,$(@D))
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEBUGFLAGS) $^ $(LDFLAGS) -o $@
+
+$(MARKDOWN_UNIT_TEST): tests/unit/markdown_test.c $(DEBUG_DIR)/markdown.o $(DEBUG_DIR)/color.o
 	@$(call MKDIR,$(@D))
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEBUGFLAGS) $^ $(LDFLAGS) -o $@
